@@ -1,0 +1,48 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - 8000:8000
+    volumes:
+      - .:/code
+    env_file: .env
+    command: >
+      sh -c "uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+    healthcheck:
+      test: [
+        "CMD", "python", "-c",
+        "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"
+      ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      - bb_task_db
+    networks:
+      - bb_task
+
+  bb_task_db:
+    image: postgis/postgis:16-3.5
+    restart: always
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data/
+    ports:
+      - 5482:5432
+    env_file: .env
+    healthcheck:
+      test: [ "CMD", "psql", "-U", "db_user", "-d", "bb_task_db", "-c", "SELECT 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bb_task
+
+networks:
+  bb_task:
+    name: bb_task
+    driver: bridge
+
